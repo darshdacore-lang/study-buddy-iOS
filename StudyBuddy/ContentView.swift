@@ -24,47 +24,93 @@ struct ContentView: View {
     }
 }
 
+import SwiftUI
+
 struct TimerView: View {
     @State private var timeRemaining = 25 * 60
     @State private var isRunning = false
+    @State private var focusMinutes = 25
+    @State private var breakMinutes = 5
+    @State private var showSettings = false
+    @State private var isBreak = false
     
     let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     
     var body: some View {
-        VStack(spacing: 30) {
-            Text("⏱️ Pomodoro Timer")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-            
-            Text(timeString(timeRemaining))
-                .font(.system(size: 80, weight: .thin, design: .monospaced))
-            
-            HStack(spacing: 20) {
-                Button(isRunning ? "Pause" : "Start") {
-                    isRunning.toggle()
-                }
-                .font(.title2)
-                .padding()
-                .background(isRunning ? Color.orange : Color.green)
-                .foregroundColor(.white)
-                .cornerRadius(12)
+        NavigationView {
+            VStack(spacing: 30) {
+                Text(isBreak ? "☕ Break Time" : "⏱️ Focus Time")
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
                 
-                Button("Reset") {
-                    isRunning = false
-                    timeRemaining = 25 * 60
+                Text(timeString(timeRemaining))
+                    .font(.system(size: 80, weight: .thin, design: .monospaced))
+                    .foregroundColor(isBreak ? .green : .blue)
+                
+                HStack(spacing: 20) {
+                    Button(isRunning ? "Pause" : "Start") {
+                        isRunning.toggle()
+                    }
+                    .font(.title2)
+                    .padding()
+                    .background(isRunning ? Color.orange : Color.green)
+                    .foregroundColor(.white)
+                    .cornerRadius(12)
+                    
+                    Button("Reset") {
+                        isRunning = false
+                        isBreak = false
+                        timeRemaining = focusMinutes * 60
+                    }
+                    .font(.title2)
+                    .padding()
+                    .background(Color.red)
+                    .foregroundColor(.white)
+                    .cornerRadius(12)
                 }
-                .font(.title2)
+                
+                HStack(spacing: 20) {
+                    VStack {
+                        Text("Focus")
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                        Text("\(focusMinutes) min")
+                            .fontWeight(.bold)
+                    }
+                    VStack {
+                        Text("Break")
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                        Text("\(breakMinutes) min")
+                            .fontWeight(.bold)
+                    }
+                }
                 .padding()
-                .background(Color.red)
-                .foregroundColor(.white)
+                .background(Color(.systemGray6))
                 .cornerRadius(12)
+            }
+            .padding()
+            .navigationTitle("Timer")
+            .toolbar {
+                Button("Settings") {
+                    showSettings = true
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                TimerSettingsView(focusMinutes: $focusMinutes, breakMinutes: $breakMinutes)
+                    .onDisappear {
+                        isRunning = false
+                        isBreak = false
+                        timeRemaining = focusMinutes * 60
+                    }
             }
         }
         .onReceive(timer) { _ in
             if isRunning && timeRemaining > 0 {
                 timeRemaining -= 1
-            } else if timeRemaining == 0 {
-                isRunning = false
+            } else if isRunning && timeRemaining == 0 {
+                isBreak.toggle()
+                timeRemaining = isBreak ? breakMinutes * 60 : focusMinutes * 60
             }
         }
     }
@@ -76,6 +122,31 @@ struct TimerView: View {
     }
 }
 
+struct TimerSettingsView: View {
+    @Binding var focusMinutes: Int
+    @Binding var breakMinutes: Int
+    @Environment(\.dismiss) var dismiss
+    
+    var body: some View {
+        NavigationView {
+            Form {
+                Section("Focus Duration") {
+                    Stepper("\(focusMinutes) minutes", value: $focusMinutes, in: 1...60)
+                }
+                Section("Break Duration") {
+                    Stepper("\(breakMinutes) minutes", value: $breakMinutes, in: 1...30)
+                }
+            }
+            .navigationTitle("Timer Settings")
+            .toolbar {
+                Button("Done") {
+                    dismiss()
+                }
+            }
+        }
+    }
+}
+
 #Preview {
-    ContentView()
+    TimerView()
 }
